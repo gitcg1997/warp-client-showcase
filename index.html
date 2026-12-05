@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WARP Client Pro · GPUI 桌面客户端</title>
+<meta name="description" content="以 Cloudflare WARP 为底座，VPN Gate 与 Psiphon 双出口的 Rust + GPUI 原生桌面客户端。六种协议自动择优，TUN 与系统代理双路接管。">
+<meta name="theme-color" content="#060607">
+<meta property="og:type" content="website">
+<meta property="og:title" content="WARP Client Pro · GPUI 桌面客户端">
+<meta property="og:description" content="Cloudflare WARP 底座 · VPN Gate 与 Psiphon 双出口 · Rust + GPUI 原生桌面客户端">
+<meta property="og:image" content="https://gitcg1997.github.io/WARP-Client/assets/overview.png">
+<meta property="og:url" content="https://gitcg1997.github.io/WARP-Client/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #060607;
+    --bg-soft: #0b0b0e;
+    --panel: #131317;
+    --card: #1c1d21;
+    --card-hi: #212228;
+    --line: #2d2f35;
+    --line-strong: #3e4047;
+    --text: #e9eaee;
+    --muted: #a0a3ac;
+    --dim: #73767f;
+    --accent: #6ea8ff;
+    --accent-soft: rgba(110, 168, 255, .14);
+    --accent-line: rgba(110, 168, 255, .38);
+    --green: #4ade9b;
+    --radius: 12px;
+    --max: 1120px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 480px at 78% -12%, rgba(110, 168, 255, .10), transparent 62%),
+      radial-gradient(760px 420px at 12% 4%, rgba(160, 107, 255, .07), transparent 60%);
+    z-index: 0;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  ::selection { background: rgba(110, 168, 255, .32); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  .wrap { width: min(100% - 40px, var(--max)); margin-inline: auto; position: relative; z-index: 1; }
+
+  /* ---------- nav ---------- */
+  .nav {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(6, 6, 7, .72);
+    border-bottom: 1px solid transparent;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    transition: border-color .25s ease, background .25s ease;
+  }
+  .nav.scrolled { border-bottom-color: var(--line); background: rgba(6, 6, 7, .9); }
+  .nav-inner { display: flex; align-items: center; gap: 28px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .01em; }
+  .brand img { width: 28px; height: 28px; border-radius: 7px; }
+  .brand small {
+    font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .12em;
+    color: var(--accent); border: 1px solid var(--accent-line); border-radius: 4px;
+    padding: 1px 5px; margin-left: 2px; transform: translateY(-1px);
+  }
+  .nav-links { display: flex; gap: 26px; margin-left: auto; font-size: 14px; color: var(--muted); }
+  .nav-links a { transition: color .2s ease; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13.5px; font-weight: 600; color: var(--text);
+    border: 1px solid var(--line-strong); border-radius: 8px;
+    padding: 7px 13px; background: var(--panel);
+    transition: border-color .2s ease, background .2s ease, transform .2s ease;
+  }
+  .nav-cta:hover { border-color: var(--accent-line); background: var(--card); transform: translateY(-1px); }
+  .nav-cta svg { width: 15px; height: 15px; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    height: 44px; padding: 0 20px; border-radius: 9px;
+    font-size: 14.5px; font-weight: 600; letter-spacing: .01em;
+    border: 1px solid transparent; cursor: pointer;
+    transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+    white-space: nowrap;
+  }
+  .btn svg { width: 16px; height: 16px; }
+  .btn-primary {
+    color: #08111f;
+    background: linear-gradient(180deg, #8dbcff, #6ea8ff);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 8px 24px -10px rgba(110, 168, 255, .65);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 12px 30px -10px rgba(110,168,255,.8); }
+  .btn-ghost { color: var(--text); background: var(--panel); border-color: var(--line-strong); }
+  .btn-ghost:hover { background: var(--card); border-color: #545862; transform: translateY(-1px); }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 76px 0 0; }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); gap: 56px; align-items: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .13em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-line); border-radius: 999px;
+    padding: 5px 12px; background: var(--accent-soft);
+  }
+  .eyebrow .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  h1 {
+    margin: 22px 0 0;
+    font-size: clamp(42px, 5.6vw, 68px);
+    line-height: 1.02;
+    letter-spacing: -.035em;
+    font-weight: 700;
+  }
+  h1 .grad {
+    background: linear-gradient(96deg, #cfe2ff 6%, #8dbcff 46%, #b18cff 96%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p.lead { margin: 22px 0 0; font-size: 17px; line-height: 1.75; color: var(--muted); max-width: 34em; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 26px; font-size: 12.5px; color: var(--dim); font-family: var(--mono); letter-spacing: .02em; }
+  .hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
+  .hero-meta span::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--line-strong); }
+
+  .hero-art { position: relative; }
+  .hero-art::before {
+    content: ""; position: absolute; inset: -14% -10% -18% -10%;
+    background: radial-gradient(closest-side, rgba(110, 168, 255, .17), transparent 72%);
+    filter: blur(10px); z-index: -1;
+  }
+  .app-frame {
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: var(--panel);
+    padding: 7px;
+    box-shadow: 0 40px 80px -40px rgba(0, 0, 0, .9), 0 2px 0 rgba(255, 255, 255, .04) inset;
+  }
+  .app-frame img { border-radius: 9px; width: 100%; height: auto; }
+  .frame-bar { display: flex; align-items: center; gap: 6px; padding: 2px 4px 8px; }
+  .frame-bar i { width: 8px; height: 8px; border-radius: 50%; background: #34363d; }
+  .frame-bar span { margin-left: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--dim); }
+
+  /* ---------- stats ---------- */
+  .stats { margin-top: 68px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .stat { padding: 22px 18px; border-left: 1px solid var(--line); }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; font-size: 27px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat b em { font-style: normal; font-size: 13px; color: var(--dim); font-weight: 500; margin-left: 3px; letter-spacing: 0; }
+  .stat span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--dim); }
+
+  /* ---------- sections ---------- */
+  section { padding: 96px 0 0; }
+  .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
+  .sec-head h2 { margin: 0; font-size: clamp(28px, 3.2vw, 38px); letter-spacing: -.028em; line-height: 1.15; font-weight: 650; }
+  .sec-head p { margin: 10px 0 0; color: var(--muted); font-size: 15.5px; max-width: 44em; }
+  .kicker { font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; margin-bottom: 12px; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--card-hi), var(--card));
+    padding: 24px 22px 22px;
+    transition: border-color .25s ease, transform .25s ease, background .25s ease;
+  }
+  .card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+  .card .ico {
+    width: 38px; height: 38px; border-radius: 9px;
+    display: grid; place-items: center;
+    background: var(--accent-soft); border: 1px solid var(--accent-line);
+    color: var(--accent); margin-bottom: 16px;
+  }
+  .card .ico svg { width: 19px; height: 19px; }
+  .card h3 { margin: 0 0 8px; font-size: 16.5px; font-weight: 650; letter-spacing: -.01em; }
+  .card p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+  .card code, .inline-code { font-family: var(--mono); font-size: .86em; color: #c9d7ef; background: rgba(110, 168, 255, .09); border: 1px solid rgba(110, 168, 255, .16); border-radius: 4px; padding: 1px 5px; }
+
+  /* ---------- gallery ---------- */
+  .gallery {
+    border: 1px solid var(--line-strong); border-radius: 16px; overflow: hidden;
+    background: var(--panel);
+    box-shadow: 0 50px 90px -60px rgba(0, 0, 0, .95);
+  }
+  .tabs { display: flex; gap: 4px; padding: 10px; border-bottom: 1px solid var(--line); background: var(--bg-soft); overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 550;
+    padding: 8px 15px; border-radius: 7px; cursor: pointer; white-space: nowrap;
+    transition: color .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .tab:hover { color: var(--text); background: var(--card); }
+  .tab[aria-selected="true"] { color: var(--text); background: var(--card); border-color: var(--line-strong); }
+  .tab .num { font-family: var(--mono); font-size: 10.5px; color: var(--dim); margin-right: 7px; }
+  .tab[aria-selected="true"] .num { color: var(--accent); }
+  .shot { position: relative; background: #0a0a0c; }
+  .shot img { width: 100%; aspect-ratio: 1300 / 864; object-fit: cover; cursor: zoom-in; }
+  .shot .cap {
+    display: flex; justify-content: space-between; gap: 20px; align-items: baseline;
+    padding: 14px 18px; border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--dim); background: var(--bg-soft);
+  }
+  .shot .cap b { color: var(--muted); font-weight: 600; }
+  .shot .cap span { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; }
+
+  /* ---------- architecture ---------- */
+  .arch {
+    border: 1px solid var(--line-strong); border-radius: 16px;
+    background:
+      radial-gradient(600px 220px at 50% 0%, rgba(110, 168, 255, .08), transparent 70%),
+      var(--panel);
+    padding: 34px 28px;
+  }
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: stretch; gap: 10px; }
+  .node {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+    padding: 16px 14px; text-align: center;
+  }
+  .node .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+  .node b { display: block; margin-top: 7px; font-size: 14.5px; font-weight: 600; letter-spacing: -.01em; }
+  .node small { display: block; margin-top: 5px; font-size: 11.5px; color: var(--dim); line-height: 1.55; }
+  .node.hot { border-color: var(--accent-line); background: linear-gradient(180deg, rgba(110, 168, 255, .10), var(--card)); }
+  .node.hot b { color: #cfe2ff; }
+  .arrow { display: grid; place-items: center; color: var(--line-strong); font-size: 17px; }
+  .arch-note { margin: 24px 0 0; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--dim); line-height: 1.75; }
+  .arch-note strong { color: var(--muted); font-weight: 600; }
+  .stack { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .chip {
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .02em;
+    color: var(--muted); border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 9px; background: var(--bg-soft);
+  }
+  .chip b { color: var(--text); font-weight: 600; }
+
+  /* ---------- download ---------- */
+  .download-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; align-items: stretch; }
+  .dl-main { border: 1px solid var(--accent-line); border-radius: var(--radius); background: linear-gradient(180deg, rgba(110, 168, 255, .09), var(--card)); padding: 30px; }
+  .dl-main .ver { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; color: var(--accent); }
+  .dl-main h3 { margin: 12px 0 6px; font-size: 23px; font-weight: 650; letter-spacing: -.02em; }
+  .dl-main .file { font-family: var(--mono); font-size: 12.5px; color: var(--muted); word-break: break-all; }
+  .dl-main p { margin: 16px 0 22px; font-size: 14px; color: var(--muted); line-height: 1.75; }
+  .dl-side { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 24px; }
+  .dl-side h4 { margin: 0 0 12px; font-size: 12px; font-family: var(--mono); letter-spacing: .1em; color: var(--dim); text-transform: uppercase; font-weight: 600; }
+  pre {
+    margin: 0; padding: 15px 16px; overflow-x: auto;
+    background: #0a0a0c; border: 1px solid var(--line); border-radius: 8px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.85; color: #b9c2d4;
+  }
+  pre .c { color: var(--dim); }
+  pre .p { color: var(--accent); }
+  .dl-side p { margin: 14px 0 0; font-size: 12.5px; color: var(--dim); line-height: 1.7; }
+  .dl-side p b { color: var(--muted); font-weight: 600; }
+
+  /* ---------- footer ---------- */
+  footer { margin-top: 100px; border-top: 1px solid var(--line); padding: 34px 0 44px; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; font-size: 12.5px; color: var(--dim); }
+  .foot-brand { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+  .foot-brand img { width: 20px; height: 20px; border-radius: 5px; opacity: .9; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
+  .foot-links a:hover { color: var(--text); }
+
+  /* ---------- lightbox ---------- */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 100; display: none;
+    background: rgba(3, 3, 5, .9); backdrop-filter: blur(6px);
+    padding: 32px; place-items: center; cursor: zoom-out;
+  }
+  .lightbox.open { display: grid; }
+  .lightbox img { max-width: 100%; max-height: 100%; border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 40px 120px rgba(0, 0, 0, .8); }
+  .lightbox .lb-close {
+    position: absolute; top: 18px; right: 22px; width: 38px; height: 38px;
+    border-radius: 50%; border: 1px solid var(--line-strong); background: var(--panel);
+    color: var(--muted); font-size: 18px; cursor: pointer; display: grid; place-items: center;
+  }
+
+  /* ---------- reveal ---------- */
+  .reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    * { animation: none !important; }
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 980px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+    .hero { padding-top: 56px; }
+    .hero-art { order: 2; }
+    .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    .stat:nth-child(4) { border-left: 0; }
+    .stat:nth-child(n+4) { border-top: 1px solid var(--line); }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .download-grid { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; }
+    .arrow { transform: rotate(90deg); padding: 2px 0; }
+  }
+  @media (max-width: 720px) {
+    .nav-links { display: none; }
+    .nav-inner { gap: 14px; }
+    .nav-cta { margin-left: auto; }
+    .wrap { width: min(100% - 32px, var(--max)); }
+    section { padding-top: 72px; }
+    .sec-head { flex-direction: column; align-items: flex-start; }
+    .cards { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(odd) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .stat:nth-child(4) { border-left: 1px solid var(--line); }
+    .shot .cap { flex-direction: column; gap: 4px; }
+    .arch { padding: 22px 16px; }
+    .dl-main { padding: 24px 20px; }
+    .lightbox { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="WARP Client Pro 首页">
+      <img src="assets/icon.png" alt="WARP Client Pro 图标">
+      WARP Client <small>PRO</small>
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#features">功能</a>
+      <a href="#ui">界面</a>
+      <a href="#arch">架构</a>
+      <a href="#download">下载</a>
+    </nav>
+    <a class="nav-cta" href="https://github.com/gitcg1997/WARP-Client" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>GPUI 桌面客户端 · v1.2.3</span>
+        <h1>WARP Client <span class="grad">Pro</span></h1>
+        <p class="lead">
+          以 Cloudflare WARP 为底座，把 VPN Gate 的 OpenVPN 中继与 Psiphon 出口接进一个原生桌面客户端。
+          六种协议自动择优，TUN 与系统代理双路接管，连上之后校验真实出口。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/gitcg1997/WARP-Client/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            下载 v1.2.3
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/gitcg1997/WARP-Client" target="_blank" rel="noopener">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+            浏览源码
+          </a>
+        </div>
+        <div class="hero-meta">
+          <span>Windows x64</span>
+          <span>Rust</span>
+          <span>GPUI 0.2.2</span>
+          <span>GPL-3.0</span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <div class="app-frame">
+          <div class="frame-bar"><i></i><i></i><i></i><span>warp-gpui.exe — 连接概览</span></div>
+          <img src="assets/overview.png" alt="WARP Client Pro 连接概览界面" width="1300" height="864" fetchpriority="high">
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="stats reveal">
+        <div class="stats-grid">
+          <div class="stat"><b>97</b><span>VPN Gate 节点</span></div>
+          <div class="stat"><b>8</b><span>节点地区</span></div>
+          <div class="stat"><b>6</b><span>WARP 基础协议</span></div>
+          <div class="stat"><b>2</b><span>可切换出口</span></div>
+          <div class="stat"><b>2</b><span>流量接管方式</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div>
+          <div class="kicker">Capabilities</div>
+          <h2>一条隧道，两种出口</h2>
+          <p>WARP 负责出站底座，出口决定你从哪张网络走出去。连接流程中的探测、校验与失败回退都在客户端里完成。</p>
+        </div>
+      </div>
+
+      <div class="cards">
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5.5v6.2c0 5 3.4 8.7 8 10.3 4.6-1.6 8-5.3 8-10.3V5.5L12 2Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg></div>
+          <h3>六协议 WARP 底座</h3>
+          <p>WireGuard、AWG、GOOL（WARP 套 WARP）、MASQUE H2 / H3 与 MASQUE in MASQUE。<code>自动</code> 模式记住上次成功的协议族，被网络在握手阶段拦下的族整族跳过。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg></div>
+          <h3>VPN Gate 中继</h3>
+          <p>抓取公开节点、TCP 预检、经底座出站。中继返回 <code>AUTH_FAILED</code> 时在同一底座上秒换节点，固定节点永久保留。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="4.2"/></svg></div>
+          <h3>Psiphon 出口</h3>
+          <p>拉起官方控制台客户端 <code>core/psiphon.exe</code>，引导流量同样走 WARP 底座（<code>UpstreamProxyURL</code>），支持出口地区选择与连接前校验。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
+          <h3>TUN 与系统代理</h3>
+          <p>mihomo <code>tun</code> 接管全局流量（gvisor、auto-route、strict-route、fake-ip DNS），启动时请求管理员权限；取消 UAC 自动回退系统代理并说明原因。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"/></svg></div>
+          <h3>出口校验与实时流量</h3>
+          <p>只有通过真实出口 IP 校验的端点才进入中继握手；接入 mihomo <code>/connections</code> 累计计数，按 2 秒差分绘制上下行速率。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M7 9.5h4M7 12.5h7"/></svg></div>
+          <h3>桌面集成与进程守护</h3>
+          <p>关闭窗口隐藏到托盘、单实例唤醒、开机自启；内核进程的启动、存活监控与残留清理（<code>core.pid</code> / <code>psiphon.pid</code>）。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="ui">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div>
+          <div class="kicker">Interface</div>
+          <h2>中性石墨工作台</h2>
+          <p>单一强调色只服务选中与焦点，数据区保持中性。四页固定矩形布局，窗口缩放不错位；字号在 v1.2.2 整体抬高 3px。</p>
+        </div>
+      </div>
+
+      <div class="gallery reveal">
+        <div class="tabs" role="tablist" aria-label="界面截图">
+          <button class="tab" role="tab" id="tab-0" aria-controls="shot-panel" aria-selected="true" data-src="assets/overview.png" data-alt="连接概览界面" data-title="连接概览" data-desc="一键连接、出口与协议、实时速率、连接记录与运行输出">
+            <span class="num">01</span>连接概览
+          </button>
+          <button class="tab" role="tab" id="tab-1" aria-controls="shot-panel" aria-selected="false" data-src="assets/nodes.png" data-alt="节点选择界面" data-title="节点选择" data-desc="97 个节点 / 8 个地区，延迟与出口速率排序，固定出口与同地区节点">
+            <span class="num">02</span>节点选择
+          </button>
+          <button class="tab" role="tab" id="tab-2" aria-controls="shot-panel" aria-selected="false" data-src="assets/logs.png" data-alt="运行日志界面" data-title="运行日志" data-desc="按级别筛选日志、会话记录与成功率，自动跟随底部">
+            <span class="num">03</span>运行日志
+          </button>
+          <button class="tab" role="tab" id="tab-3" aria-controls="shot-panel" aria-selected="false" data-src="assets/settings.png" data-alt="偏好设置界面" data-title="偏好设置" data-desc="连接行为、出口与协议、基础协议矩阵、诊断与维护">
+            <span class="num">04</span>偏好设置
+          </button>
+        </div>
+        <div class="shot" id="shot-panel" role="tabpanel" aria-labelledby="tab-0">
+          <img id="shot-img" src="assets/overview.png" alt="连接概览界面" width="1300" height="864">
+          <div class="cap">
+            <span><b id="shot-title">连接概览</b> · <span id="shot-desc">一键连接、出口与协议、实时速率、连接记录与运行输出</span></span>
+            <span id="shot-file">overview.png</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="arch">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div>
+          <div class="kicker">Architecture</div>
+          <h2>流量怎么走</h2>
+          <p>先接管本机流量，再由 WARP 底座出站，最后交给出口节点。每一层都可以单独回退。</p>
+        </div>
+      </div>
+
+      <div class="arch reveal">
+        <div class="flow" aria-label="数据流向：流量接管 → WARP 底座 → 出口 → 目标网络">
+          <div class="node">
+            <div class="tag">Layer 01</div>
+            <b>流量接管</b>
+            <small>TUN 虚拟网卡<br>或系统代理 127.0.0.1:7890</small>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="node hot">
+            <div class="tag">Layer 02</div>
+            <b>WARP 底座</b>
+            <small>mihomo Meta v1.19.34<br>WireGuard / MASQUE</small>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="node">
+            <div class="tag">Layer 03</div>
+            <b>出口</b>
+            <small>VPN Gate OpenVPN 中继<br>或 Psiphon 客户端</small>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="node">
+            <div class="tag">Layer 04</div>
+            <b>目标网络</b>
+            <small>真实出口 IP<br>连接后校验</small>
+          </div>
+        </div>
+        <p class="arch-note">
+          <strong>连接前：</strong>用一个 mihomo 实例并发探测全部基础端点（MASQUE H2 / H3 / WireGuard / AWG / 嵌套协议），测出握手延迟并逐个校验真实出口，只有通过校验的端点才进入中继握手。没有可用基础端点时默认中止；确实要裸连中继，需在设置中显式打开「允许本机直连」。
+        </p>
+        <div class="stack" aria-label="技术栈">
+          <span class="chip"><b>Rust</b></span>
+          <span class="chip">GPUI <b>0.2.2</b></span>
+          <span class="chip">eframe / egui <b>0.37</b></span>
+          <span class="chip">mihomo Meta <b>v1.19.34</b></span>
+          <span class="chip">WireGuard</span>
+          <span class="chip">MASQUE</span>
+          <span class="chip">OpenVPN</span>
+          <span class="chip">Psiphon</span>
+          <span class="chip">Windows API</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div>
+          <div class="kicker">Download</div>
+          <h2>解压即用</h2>
+          <p>发布包已包含内核、Psiphon 客户端、节点快照与 OpenVPN 模板，不需要额外安装运行时。</p>
+        </div>
+      </div>
+
+      <div class="download-grid">
+        <div class="dl-main reveal">
+          <div class="ver"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)"></span>LATEST · v1.2.3 · GPUI</div>
+          <h3>WARP Client Pro</h3>
+          <div class="file">warp-client-pro-gpui-v1.2.3-win64.zip · 约 40 MB</div>
+          <p>
+            首次连接会自动注册本机 WARP 设备，账号写入程序目录的 <code class="inline-code">warpscout-account.json</code>；
+            发布包不携带共享账号。升级时保留原目录中的 <code class="inline-code">settings.json</code> 与账号文件即可。
+          </p>
+          <a class="btn btn-primary" href="https://github.com/gitcg1997/WARP-Client/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            前往 GitHub Releases
+          </a>
+        </div>
+
+        <div class="dl-side reveal">
+          <h4>压缩包内容</h4>
+<pre><span class="p">warp-gpui.exe</span>          GPUI 桌面客户端
+<span class="p">core/mihomo.exe</span>        WARP / OpenVPN / TUN 内核
+<span class="p">core/psiphon.exe</span>       Psiphon 控制台客户端
+core/psiphon.config    Psiphon 配置模板
+core/server_list.dat   Psiphon 服务器清单
+<span class="p">assets/</span>                节点快照、OpenVPN 模板、图标</pre>
+          <p><b>校验：</b>压缩包 SHA-256 见 Release 附件条目，GitHub 对上传的 asset 计算并显示摘要。</p>
+          <p><b>从源码构建：</b><code class="inline-code">cargo run -p warp-gpui</code>。Release 构建需要 <code class="inline-code">fxc.exe</code>。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div class="foot-brand">
+      <img src="assets/icon.png" alt="">
+      <span>WARP Client Pro · v1.2.3</span>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/gitcg1997/WARP-Client" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/gitcg1997/WARP-Client/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/gitcg1997/WARP-Client/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+    </div>
+    <div>mihomo 与 Psiphon 客户端各自遵循 GPL-3.0</div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="查看大图">
+  <button class="lb-close" id="lb-close" aria-label="关闭">✕</button>
+  <img id="lb-img" src="" alt="">
+</div>
+
+<script>
+(function () {
+  var nav = document.getElementById('nav');
+  var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 8); };
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  // Tabs
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var img = document.getElementById('shot-img');
+  var title = document.getElementById('shot-title');
+  var desc = document.getElementById('shot-desc');
+  var file = document.getElementById('shot-file');
+  var panel = document.getElementById('shot-panel');
+
+  function selectTab(tab) {
+    tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t === tab)); });
+    img.src = tab.dataset.src;
+    img.alt = tab.dataset.alt;
+    title.textContent = tab.dataset.title;
+    desc.textContent = tab.dataset.desc;
+    file.textContent = tab.dataset.src.split('/').pop();
+    panel.setAttribute('aria-labelledby', tab.id);
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { selectTab(tab); });
+    tab.addEventListener('keydown', function (e) {
+      var idx = null;
+      if (e.key === 'ArrowRight') idx = (i + 1) % tabs.length;
+      if (e.key === 'ArrowLeft') idx = (i - 1 + tabs.length) % tabs.length;
+      if (idx !== null) { e.preventDefault(); tabs[idx].focus(); selectTab(tabs[idx]); }
+    });
+  });
+
+  // Lightbox
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lb-img');
+  function openLb() {
+    lbImg.src = img.src;
+    lbImg.alt = img.alt;
+    lb.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeLb() {
+    lb.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  img.addEventListener('click', openLb);
+  lb.addEventListener('click', function (e) { if (e.target !== lbImg) closeLb(); });
+  document.getElementById('lb-close').addEventListener('click', closeLb);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && lb.classList.contains('open')) closeLb();
+  });
+
+  // Reveal on scroll
+  var reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    reveals.forEach(function (el) { io.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add('in'); });
+  }
+})();
+</script>
+</body>
+</html>
