@@ -221,7 +221,7 @@
   .tab .num { font-family: var(--mono); font-size: 10.5px; color: var(--dim); margin-right: 7px; }
   .tab[aria-selected="true"] .num { color: var(--accent); }
   .shot { position: relative; background: #0a0a0c; }
-  .shot img { width: 100%; aspect-ratio: 1300 / 864; object-fit: cover; cursor: zoom-in; }
+  .shot img { width: 100%; height: auto; cursor: zoom-in; }
   .shot .cap {
     display: flex; justify-content: space-between; gap: 20px; align-items: baseline;
     padding: 14px 18px; border-top: 1px solid var(--line);
@@ -395,7 +395,7 @@
       <div class="hero-art">
         <div class="app-frame">
           <div class="frame-bar"><i></i><i></i><i></i><span>warp-gpui.exe — 连接概览</span></div>
-          <img src="assets/overview.png" alt="WARP Client Pro 连接概览界面" width="1300" height="864" fetchpriority="high">
+          <img src="assets/overview.png" alt="WARP Client Pro 连接概览界面" width="1300" height="860" fetchpriority="high">
         </div>
       </div>
     </div>
@@ -489,7 +489,7 @@
           </button>
         </div>
         <div class="shot" id="shot-panel" role="tabpanel" aria-labelledby="tab-0">
-          <img id="shot-img" src="assets/overview.png" alt="连接概览界面" width="1300" height="864">
+          <img id="shot-img" src="assets/overview.png" alt="连接概览界面" width="1300" height="860">
           <div class="cap">
             <span><b id="shot-title">连接概览</b> · <span id="shot-desc">一键连接、出口与协议、实时速率、连接记录与运行输出</span></span>
             <span id="shot-file">overview.png</span>
